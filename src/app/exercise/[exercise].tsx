@@ -1,5 +1,4 @@
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { NewPrBadge } from '@/components/new-pr-badge';
 import { Text } from '@/components/ui/text';
 import { displayDate } from '@/lib/date';
@@ -70,8 +69,8 @@ export default function ExerciseHistory() {
 
   return (
     <SafeAreaView className="bg-background flex-1">
-      <View className="border-border flex-row items-center gap-3 border-b px-4 py-3">
-        <Button accessibilityLabel="Go back" size="icon" variant="ghost" onPress={router.back}>
+      <View className="flex-row items-center gap-2 px-3 py-4">
+        <Button accessibilityLabel="Go back" size="icon" variant="ghost" onPress={() => router.back()}>
           <SymbolView
             name={{ android: 'arrow_back', ios: 'chevron.left', web: 'arrow_back' }}
             size={20}
@@ -79,7 +78,7 @@ export default function ExerciseHistory() {
           />
         </Button>
         <View className="flex-1">
-          <Text variant="large" numberOfLines={1}>
+          <Text variant="large" numberOfLines={2}>
             {exercise || 'Exercise history'}
           </Text>
           {!isLoading && !error && (
@@ -106,25 +105,22 @@ export default function ExerciseHistory() {
         <FlatList
           data={records}
           className="flex-1"
-          contentContainerClassName="gap-3 p-5"
+          contentContainerClassName="px-5 pb-5"
           keyExtractor={({ id }) => String(id)}
           showsVerticalScrollIndicator={false}
           renderItem={({ item: record }) => (
-            <Card key={record.id} className="gap-3 p-4">
-              <View className="flex-row items-center justify-between gap-3">
-                <View className="flex-row items-center gap-2">
-                  <Text className="font-medium">{displayDate(record.performedOn)}</Text>
-                  {newPrIds.has(record.id) && <NewPrBadge />}
-                </View>
-                <Text variant="muted">{record.workoutType}</Text>
+            <View className="border-border flex-row items-center gap-3 border-b py-4">
+              <View className="flex-1 gap-1">
+                <Text className="font-medium">{displayDate(record.performedOn)}</Text>
+                <Text variant="muted" numberOfLines={1}>{record.workoutType}</Text>
               </View>
-              <View className="flex-row items-baseline gap-2">
-                <Text className="text-2xl font-bold">
-                  {displayWeight(record.weight, weightUnit)} {weightUnit}
+              <View className="items-end gap-1">
+                <Text className="font-medium tabular-nums">
+                  {displayWeight(record.weight, weightUnit)} {weightUnit} × {record.reps}
                 </Text>
-                <Text variant="muted">{record.reps} reps</Text>
+                {newPrIds.has(record.id) && <NewPrBadge />}
               </View>
-            </Card>
+            </View>
           )}
         />
       )}

@@ -1,6 +1,5 @@
 import { NewPrBadge } from '@/components/new-pr-badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { displayDate, formatDateKey, isValidDateKey, parseDateKey } from '@/lib/date';
@@ -26,15 +25,9 @@ import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { SymbolView } from 'expo-symbols';
 import { router, useFocusEffect } from 'expo-router';
 import { useColorScheme } from 'nativewind';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const ROUTINES = [
@@ -47,13 +40,11 @@ const ROUTINES = [
   },
   {
     name: 'Muscle groups',
-    schedule: 'Usually 5 days per week',
+    schedule: '5 days per week',
     types: ['Chest', 'Back', 'Shoulders', 'Legs', 'Arms'],
   },
   { name: 'Custom', schedule: 'Build your own split', types: [] },
 ] as const;
-
-type Routine = (typeof ROUTINES)[number];
 
 const createDraftPr = () => ({
   exercise: '',
@@ -67,61 +58,10 @@ const sortPersonalRecords = (records: PersonalRecord[]) =>
     (a, b) => b.performedOn.localeCompare(a.performedOn) || b.createdAt - a.createdAt
   );
 
-function RoutineOption({
-  index,
-  isSelected,
-  onPress,
-  routine,
-}: {
-  index: number;
-  isSelected: boolean;
-  onPress: () => void;
-  routine: Routine;
-}) {
-  const scale = useSharedValue(isSelected ? 1.01 : 1);
-
-  useEffect(() => {
-    scale.value = withSpring(isSelected ? 1.01 : 1, { damping: 18, stiffness: 220 });
-  }, [isSelected, scale]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  return (
-    <Animated.View
-      entering={FadeInDown.delay(index * 45).duration(250)}
-      style={animatedStyle}>
-      <Pressable
-        accessibilityRole="radio"
-        accessibilityState={{ checked: isSelected }}
-        onPress={onPress}>
-        <Card
-          className={cn(
-            'gap-0 py-0',
-            isSelected && 'border-primary bg-primary/5'
-          )}>
-          <CardContent className="flex-row items-center gap-3 p-4">
-            <View className="flex-1 gap-1">
-              <Text className="text-base font-semibold">{routine.name}</Text>
-              <Text variant="muted">{routine.schedule}</Text>
-              {routine.types.length > 0 && (
-                <Text className="text-muted-foreground text-xs" numberOfLines={1}>
-                  {routine.types.join(' · ')}
-                </Text>
-              )}
-            </View>
-          </CardContent>
-        </Card>
-      </Pressable>
-    </Animated.View>
-  );
-}
-
 export default function Index() {
   const { colorScheme } = useColorScheme();
   const colors = THEME[colorScheme ?? 'light'];
-  const chipScrollRef = useRef<ScrollView>(null);
+  const chipScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const chipOffsets = useRef(new Map<string, number>());
   const [isLoading, setIsLoading] = useState(true);
   const [isConfigured, setIsConfigured] = useState(false);
@@ -130,6 +70,7 @@ export default function Index() {
   const [configuredRoutine, setConfiguredRoutine] = useState<string>();
   const [workoutTypes, setWorkoutTypes] = useState<string[]>([]);
   const [selectedType, setSelectedType] = useState('');
+  const [openRecordActions, setOpenRecordActions] = useState<number>();
   const [isAddingType, setIsAddingType] = useState(false);
   const [newType, setNewType] = useState('');
   const [isLoggingPr, setIsLoggingPr] = useState(false);
@@ -252,10 +193,6 @@ export default function Index() {
       };
     }, [])
   );
-
-  const selectRoutine = (routine: Routine) => {
-    setSelectedRoutine(routine.name);
-  };
 
   const confirmRoutine = async () => {
     const routine = ROUTINES.find(({ name }) => name === selectedRoutine);
@@ -452,7 +389,7 @@ export default function Index() {
     return (
       <SafeAreaView className="bg-background flex-1">
         <View className="flex-1">
-          <View className="gap-2 px-5 pt-5 pb-3">
+          <View className="gap-2 px-6 pt-10 pb-4">
             {isChangingRoutine && (
               <Button
                 className="-ml-3 self-start"
@@ -466,37 +403,49 @@ export default function Index() {
                 <Text>Cancel</Text>
               </Button>
             )}
-            <Text variant="h3">How do you train?</Text>
+            <Text variant="h3" className="text-3xl">How do you train?</Text>
             <Text className="text-muted-foreground leading-6">
-              Pick a starting split. You can change every workout type later.
+              Choose a split. You can change it later.
             </Text>
             {storageError && <Text className="text-destructive text-sm">{storageError}</Text>}
           </View>
 
           <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-            <View className="gap-2.5 px-5 pb-4">
-              {ROUTINES.map((routine, index) => (
-                <RoutineOption
-                  key={routine.name}
-                  index={index}
-                  isSelected={selectedRoutine === routine.name}
-                  routine={routine}
-                  onPress={() => selectRoutine(routine)}
-                />
-              ))}
+            <View className="px-6 pb-4">
+              {ROUTINES.map((routine) => {
+                const selected = selectedRoutine === routine.name;
+
+                return (
+                  <Pressable
+                    key={routine.name}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    className="border-border flex-row items-center gap-4 border-b py-5 active:opacity-60"
+                    onPress={() => setSelectedRoutine(routine.name)}>
+                    <View className="flex-1 gap-1">
+                      <Text className="text-lg font-medium">{routine.name}</Text>
+                      <Text variant="muted">{routine.schedule}</Text>
+                      {routine.name === 'Muscle groups' && (
+                        <Text variant="muted">{routine.types.join(' · ')}</Text>
+                      )}
+                    </View>
+                    <View
+                      className={cn(
+                        'h-5 w-5 rounded-full border border-input',
+                        selected && 'border-primary border-[6px]'
+                      )}
+                    />
+                  </Pressable>
+                );
+              })}
             </View>
           </ScrollView>
 
-          <Animated.View entering={FadeInDown.delay(180).duration(250)}>
-            <View className="border-border bg-background border-t px-5 pt-3 pb-2">
-              <Button
-                disabled={!selectedRoutine}
-                size="lg"
-                onPress={confirmRoutine}>
-                <Text>Continue</Text>
-              </Button>
-            </View>
-          </Animated.View>
+          <View className="px-6 py-4">
+            <Button disabled={!selectedRoutine} size="lg" onPress={confirmRoutine}>
+              <Text>Continue</Text>
+            </Button>
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -505,23 +454,22 @@ export default function Index() {
   return (
     <SafeAreaView className="bg-background flex-1">
       <Animated.View entering={FadeIn.duration(200)} style={{ flex: 1 }}>
-        <View className="gap-6 px-5 pt-6 pb-4">
+        <View className="gap-4 px-5 pt-5 pb-4">
             <View className="flex-row items-start justify-between gap-4">
               <View className="flex-1 gap-1">
                 <Text variant="h3">liftmaxxing</Text>
-                <Text variant="muted">Track every personal record.</Text>
                 <Pressable
                   accessibilityHint="Opens workout split selection"
                   accessibilityLabel={`Current split: ${configuredRoutine}`}
                   accessibilityRole="button"
-                  className="mt-1 flex-row items-center self-start gap-1.5 py-1 pr-2"
+                  className="flex-row items-center self-start gap-1.5 py-1 pr-2"
                   hitSlop={8}
                   onPress={() => {
                     closePrForm();
                     setIsChangingRoutine(true);
                     setIsConfigured(false);
                   }}>
-                  <Text className="text-sm font-medium">{configuredRoutine}</Text>
+                  <Text className="text-muted-foreground text-sm">{configuredRoutine}</Text>
                   <SymbolView
                     name={{ android: 'edit', ios: 'pencil', web: 'edit' }}
                     size={14}
@@ -557,87 +505,84 @@ export default function Index() {
             </View>
 
             <View className="gap-3">
-              <View className="relative">
+              <View className="border-border flex-row items-center gap-2 border-b">
                 <ScrollView
                   ref={chipScrollRef}
+                  className="shrink grow-0"
                   horizontal
                   showsHorizontalScrollIndicator={false}>
-                  <View className="flex-row gap-2 pr-8">
+                  <View className="flex-row gap-2">
                     {workoutTypes.map((type) => {
                       const isSelected = (isLoggingPr ? draftWorkoutType : selectedType) === type;
 
                       return (
-                        <View
+                        <Pressable
                           key={type}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: isSelected }}
                           onLayout={({ nativeEvent }) => {
                             chipOffsets.current.set(type, nativeEvent.layout.x);
                           }}
                           className={cn(
-                            'border-border bg-background flex-row items-center rounded-2xl border',
-                            isSelected && 'border-primary bg-primary'
-                          )}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: isSelected }}
-                            className="py-1.5 pr-1.5 pl-2.5"
-                            onPress={() => void chooseWorkoutType(type)}>
-                            <Text
-                              className={cn(
-                                'text-xs font-medium',
-                                isSelected && 'text-primary-foreground'
-                              )}>
-                              {type}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            accessibilityLabel={`Delete ${type}`}
-                            accessibilityRole="button"
-                            className="py-1.5 pr-2.5"
-                            hitSlop={8}
-                            onPress={() => removeWorkoutType(type)}>
-                            <Text
-                              className={cn(
-                                'text-muted-foreground text-sm leading-4',
-                                isSelected && 'text-primary-foreground'
-                              )}>
-                              ×
-                            </Text>
-                          </Pressable>
-                        </View>
+                            'min-h-11 justify-center border-b-2 border-transparent px-3',
+                            isSelected && 'border-primary'
+                          )}
+                          onPress={() => void chooseWorkoutType(type)}>
+                          <Text className={cn('text-sm font-medium', isSelected && 'text-primary')}>
+                            {type}
+                          </Text>
+                        </Pressable>
                       );
                     })}
-
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onPress={() => {
-                        setIsAddingType((isAdding) => !isAdding);
-                        setNewType('');
-                      }}>
-                      <Text>{isAddingType ? 'Cancel' : '+ Add workout'}</Text>
-                    </Button>
                   </View>
                 </ScrollView>
-                <View
-                  pointerEvents="none"
-                  className="bg-background absolute top-0 right-0 bottom-0 w-2 shadow-lg shadow-black/30"
-                />
+                <Button
+                  accessibilityLabel={isAddingType ? 'Cancel' : workoutTypes.length ? 'Manage workouts' : 'Add workout'}
+                  size={workoutTypes.length ? 'icon' : 'sm'}
+                  variant="ghost"
+                  onPress={() => {
+                    setIsAddingType((isAdding) => !isAdding);
+                    setNewType('');
+                  }}>
+                  {workoutTypes.length ? (
+                    <SymbolView
+                      name={isAddingType
+                        ? { android: 'close', ios: 'xmark', web: 'close' }
+                        : { android: 'add', ios: 'plus', web: 'add' }}
+                      size={22}
+                      tintColor={colors.foreground}
+                    />
+                  ) : (
+                    <Text>{isAddingType ? 'Cancel' : '+ Add workout'}</Text>
+                  )}
+                </Button>
               </View>
 
               {isAddingType && (
-                <View className="flex-row gap-2">
-                  <Input
-                    autoFocus
-                    className="flex-1"
-                    placeholder="Workout name"
-                    returnKeyType="done"
-                    value={newType}
-                    onChangeText={setNewType}
-                    onSubmitEditing={addWorkoutType}
-                  />
-                  <Button disabled={!newType.trim()} onPress={addWorkoutType}>
-                    <Text>Add</Text>
-                  </Button>
+                <View className="gap-2">
+                  <View className="flex-row items-center gap-2">
+                    <Input
+                      autoFocus
+                      className="flex-1"
+                      placeholder="Workout name"
+                      returnKeyType="done"
+                      value={newType}
+                      onChangeText={setNewType}
+                      onSubmitEditing={addWorkoutType}
+                    />
+                    <Button disabled={!newType.trim()} onPress={addWorkoutType}>
+                      <Text>Add</Text>
+                    </Button>
+                  </View>
+                  {selectedType && (
+                    <Button
+                      className="self-start"
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => removeWorkoutType(selectedType)}>
+                      <Text className="text-destructive">Delete {selectedType}</Text>
+                    </Button>
+                  )}
                 </View>
               )}
             </View>
@@ -648,10 +593,10 @@ export default function Index() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <View className="px-5 py-2 pb-4">
+          <View className="grow px-5 py-4">
             {isLoggingPr ? (
               <Animated.View entering={FadeInDown.duration(200)}>
-                <Card className="gap-4 p-5">
+                <View className="gap-5">
                   <View className="flex-row items-center justify-between">
                     <View className="gap-1">
                       <View className="flex-row items-center gap-2">
@@ -699,7 +644,7 @@ export default function Index() {
                   </View>
 
                   {previousBest && previousWeight !== undefined && (
-                    <View className="bg-muted gap-1 rounded-2xl px-4 py-3">
+                    <View className="bg-muted gap-1 rounded-lg px-4 py-3">
                       <View className="flex-row items-center justify-between gap-3">
                         <Text className="text-sm font-medium">Previous best</Text>
                         <Text className="text-sm font-semibold">
@@ -723,7 +668,7 @@ export default function Index() {
                   <View className="gap-1.5">
                     <Text className="text-sm font-medium">Date</Text>
                     {Platform.OS === 'ios' ? (
-                      <View className="border-input bg-background h-10 justify-center rounded-xl border px-3">
+                      <View className="border-input bg-background min-h-11 justify-center rounded-lg border px-3">
                         <DateTimePicker
                           display="compact"
                           maximumDate={new Date()}
@@ -739,7 +684,7 @@ export default function Index() {
                         <Pressable
                           accessibilityLabel={`PR date: ${displayDate(draftPr.performedOn)}`}
                           accessibilityRole="button"
-                          className="border-input bg-background h-10 flex-row items-center justify-between rounded-xl border px-3"
+                          className="border-input bg-background min-h-11 flex-row items-center justify-between rounded-lg border px-3"
                           onPress={() => setIsPickingDate(true)}>
                           <Text>{displayDate(draftPr.performedOn)}</Text>
                           <SymbolView
@@ -776,35 +721,23 @@ export default function Index() {
                       />
                     )}
                   </View>
-
-                </Card>
+                </View>
               </Animated.View>
             ) : visibleRecords.length === 0 ? (
-              <Card className="items-center gap-5 px-6 py-10">
-                <View className="h-20 w-20 items-center justify-center rounded-3xl bg-black">
-                  <Image
-                    className="h-10 w-10"
-                    resizeMode="contain"
-                    source={require('../../assets/images/liftmaxxing-mark.png')}
-                  />
-                </View>
-                <View className="items-center gap-1.5">
-                  <Text variant="large">
-                    {selectedType ? `No ${selectedType} PRs yet` : 'No PRs yet'}
-                  </Text>
-                  <Text className="text-muted-foreground text-center leading-6">
-                    {selectedType
-                      ? `Log your first ${selectedType.toLowerCase()} lift to start tracking progress.`
-                      : 'Add a workout type above to start tracking progress.'}
-                  </Text>
-                </View>
-              </Card>
+              <View className="flex-1 items-center justify-center gap-4 pb-16">
+                <Text variant="large">{selectedType ? 'No lifts logged' : 'No workouts yet'}</Text>
+                {selectedType && (
+                  <Button size="lg" onPress={startNewPr}>
+                    <Text>Log a PR</Text>
+                  </Button>
+                )}
+              </View>
             ) : (
-              <View className="gap-3">
-                <Text variant="large">Recent {selectedType} PRs</Text>
+              <View>
+                <Text variant="large">Recent lifts</Text>
                 {recentRecords.map((record) => (
-                  <Card key={record.id} className="gap-4 p-5">
-                    <View className="flex-row items-start justify-between gap-3">
+                  <View key={record.id} className="border-border border-b py-4">
+                    <View className="flex-row items-center">
                       <Pressable
                         accessibilityHint="Opens exercise history"
                         accessibilityLabel={`${record.exercise} history`}
@@ -817,70 +750,69 @@ export default function Index() {
                             params: { exercise: record.exercise },
                           })
                         }>
-                        <Text className="font-semibold" numberOfLines={1}>
+                        <Text className="font-semibold" numberOfLines={2}>
                           {record.exercise}
                         </Text>
-                        <View className="mt-1 flex-row items-center gap-2">
-                          <Text className="text-muted-foreground text-xs">
-                            {displayDate(record.performedOn)}
-                          </Text>
-                          {newPrIds.has(record.id) && <NewPrBadge />}
-                        </View>
+                        <Text variant="muted">{displayDate(record.performedOn)}</Text>
                       </Pressable>
-                      <View className="flex-row gap-1">
-                        <Button
-                          accessibilityLabel={`Edit ${record.exercise}`}
-                          className="h-9 w-9"
-                          size="icon"
-                          variant="ghost"
-                          onPress={() => startEditingPr(record)}>
-                          <SymbolView
-                            name={{ android: 'edit', ios: 'pencil', web: 'edit' }}
-                            size={18}
-                            tintColor={colors.mutedForeground}
-                          />
+                      <View className="items-end gap-1">
+                        <Text className="font-semibold tabular-nums">
+                          {displayWeight(record.weight, weightUnit)} {weightUnit} × {record.reps}
+                        </Text>
+                        {newPrIds.has(record.id) && <NewPrBadge />}
+                      </View>
+                      <Button
+                        accessibilityLabel={`Actions for ${record.exercise}`}
+                        accessibilityState={{ expanded: openRecordActions === record.id }}
+                        size="icon"
+                        variant="ghost"
+                        onPress={() => setOpenRecordActions(openRecordActions === record.id ? undefined : record.id)}>
+                        <SymbolView
+                          name={{ android: 'more_horiz', ios: 'ellipsis', web: 'more_horiz' }}
+                          size={18}
+                          tintColor={colors.mutedForeground}
+                        />
+                      </Button>
+                    </View>
+                    {openRecordActions === record.id && (
+                      <View className="flex-row justify-end">
+                        <Button size="sm" variant="ghost" onPress={() => {
+                          setOpenRecordActions(undefined);
+                          startEditingPr(record);
+                        }}>
+                          <Text>Edit</Text>
                         </Button>
-                        <Button
-                          accessibilityLabel={`Delete ${record.exercise}`}
-                          className="h-9 w-9"
-                          size="icon"
-                          variant="ghost"
-                          onPress={() => removePr(record)}>
-                          <SymbolView
-                            name={{ android: 'close', ios: 'xmark', web: 'close' }}
-                            size={18}
-                            tintColor={colors.mutedForeground}
-                          />
+                        <Button size="sm" variant="ghost" onPress={() => {
+                          setOpenRecordActions(undefined);
+                          removePr(record);
+                        }}>
+                          <Text className="text-destructive">Delete</Text>
                         </Button>
                       </View>
-                    </View>
-                    <View className="flex-row items-baseline gap-2">
-                      <Text className="text-2xl font-bold">
-                        {displayWeight(record.weight, weightUnit)} {weightUnit}
-                      </Text>
-                      <Text variant="muted">{record.reps} reps</Text>
-                    </View>
-                  </Card>
+                    )}
+                  </View>
                 ))}
               </View>
             )}
           </View>
         </ScrollView>
 
-        <View className="border-border bg-background border-t px-5 pt-3 pb-2">
-          {isLoggingPr ? (
-            <Button
-              disabled={!canSavePr || isSavingPr}
-              size="lg"
-              onPress={savePr}>
-              <Text>{isSavingPr ? 'Saving…' : editingPrId ? 'Update PR' : 'Save PR'}</Text>
-            </Button>
-          ) : (
-            <Button disabled={!selectedType} size="lg" onPress={startNewPr}>
-              <Text>{visibleRecords.length === 0 ? 'Log a PR' : 'Log another PR'}</Text>
-            </Button>
-          )}
-        </View>
+        {(isLoggingPr || visibleRecords.length > 0) && (
+          <View className="bg-background px-5 py-4">
+            {isLoggingPr ? (
+              <Button
+                disabled={!canSavePr || isSavingPr}
+                size="lg"
+                onPress={savePr}>
+                <Text>{isSavingPr ? 'Saving…' : editingPrId ? 'Update PR' : 'Save PR'}</Text>
+              </Button>
+            ) : (
+              <Button disabled={!selectedType} size="lg" onPress={startNewPr}>
+                <Text>Log a PR</Text>
+              </Button>
+            )}
+          </View>
+        )}
       </Animated.View>
     </SafeAreaView>
   );

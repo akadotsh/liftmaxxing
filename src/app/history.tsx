@@ -1,5 +1,4 @@
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { NewPrBadge } from '@/components/new-pr-badge';
 import { Text } from '@/components/ui/text';
@@ -78,8 +77,8 @@ export default function History() {
 
   return (
     <SafeAreaView className="bg-background flex-1">
-      <View className="border-border flex-row items-center gap-3 border-b px-4 py-3">
-        <Button accessibilityLabel="Go back" size="icon" variant="ghost" onPress={router.back}>
+      <View className="flex-row items-center gap-2 px-3 py-4">
+        <Button accessibilityLabel="Go back" size="icon" variant="ghost" onPress={() => router.back()}>
           <SymbolView
             name={{ android: 'arrow_back', ios: 'chevron.left', web: 'arrow_back' }}
             size={20}
@@ -96,7 +95,7 @@ export default function History() {
         </View>
       </View>
 
-      <View className="gap-3 px-5 pt-4 pb-3">
+      <View className="gap-3 px-5 pb-3">
         <Input
           accessibilityLabel="Search exercises"
           placeholder="Search exercises"
@@ -113,9 +112,9 @@ export default function History() {
                 <Button
                   key={type}
                   accessibilityState={{ selected: isSelected }}
-                  className="rounded-2xl px-3"
+                  className="px-4"
                   size="sm"
-                  variant={isSelected ? 'default' : 'outline'}
+                  variant={isSelected ? 'default' : 'secondary'}
                   onPress={() => setSelectedType(type)}>
                   <Text>{type}</Text>
                 </Button>
@@ -136,7 +135,7 @@ export default function History() {
       ) : (
         <FlatList
           data={filteredRecords}
-          contentContainerClassName={cn('gap-3 px-5 pb-5', filteredRecords.length === 0 && 'flex-1')}
+          contentContainerClassName={cn('px-5 pb-5', filteredRecords.length === 0 && 'flex-1')}
           keyExtractor={({ id }) => String(id)}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -159,30 +158,21 @@ export default function History() {
                   params: { exercise: item.exercise },
                 })
               }>
-              <Card className="gap-3 p-4">
-                <View className="flex-row items-start justify-between gap-3">
-                  <View className="flex-1 gap-1">
-                    <Text className="font-semibold" numberOfLines={1}>
-                      {item.exercise}
-                    </Text>
-                    <View className="flex-row items-center gap-2">
-                      <Text className="text-muted-foreground text-xs">
-                        {displayDate(item.performedOn)}
-                      </Text>
-                      {newPrIds.has(item.id) && <NewPrBadge />}
-                    </View>
-                  </View>
-                  {selectedType === ALL_WORKOUTS && (
-                    <Text variant="muted">{item.workoutType}</Text>
-                  )}
-                </View>
-                <View className="flex-row items-baseline gap-2">
-                  <Text className="text-2xl font-bold">
-                    {displayWeight(item.weight, weightUnit)} {weightUnit}
+              <View className="border-border flex-row items-center gap-3 border-b py-4">
+                <View className="flex-1 gap-1">
+                  <Text className="font-semibold" numberOfLines={2}>{item.exercise}</Text>
+                  <Text variant="muted" numberOfLines={1}>
+                    {displayDate(item.performedOn)}
+                    {selectedType === ALL_WORKOUTS && ` · ${item.workoutType}`}
                   </Text>
-                  <Text variant="muted">{item.reps} reps</Text>
                 </View>
-              </Card>
+                <View className="items-end gap-1">
+                  <Text className="font-medium tabular-nums">
+                    {displayWeight(item.weight, weightUnit)} {weightUnit} × {item.reps}
+                  </Text>
+                  {newPrIds.has(item.id) && <NewPrBadge />}
+                </View>
+              </View>
             </Pressable>
           )}
         />

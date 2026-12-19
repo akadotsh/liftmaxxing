@@ -48,7 +48,7 @@ function SettingPicker<T extends string>({
 }) {
   if (Platform.OS === 'web') {
     return (
-      <Host colorScheme={colorScheme} matchContents={{ vertical: true }} style={{ width: 80 }}>
+      <Host colorScheme={colorScheme} matchContents={{ vertical: true }} style={{ width: 112 }}>
         <Picker<T> enabled={!disabled} selectedValue={value} onValueChange={onChange}>
           {options.map((option) => (
             <Picker.Item key={option.value} label={option.label} value={option.value} />
@@ -78,7 +78,7 @@ function SettingPicker<T extends string>({
         accessible
         accessibilityLabel={`${label}: ${selectedLabel}`}
         accessibilityRole="button"
-        className="w-full flex-row items-center gap-1 py-2"
+        className="min-h-11 w-full flex-row items-center gap-1 py-2"
         style={{ opacity: disabled ? 0.5 : 1 }}>
         <Text className="text-muted-foreground w-14 text-sm font-medium">{selectedLabel}</Text>
         <SymbolView
@@ -142,8 +142,8 @@ export default function Settings() {
 
   return (
     <SafeAreaView className="bg-background flex-1">
-      <View className="border-border flex-row items-center gap-3 border-b px-4 py-3">
-        <Button accessibilityLabel="Go back" size="icon" variant="ghost" onPress={router.back}>
+      <View className="flex-row items-center gap-2 px-3 py-4">
+        <Button accessibilityLabel="Go back" size="icon" variant="ghost" onPress={() => router.back()}>
           <SymbolView
             name={{ android: 'arrow_back', ios: 'chevron.left', web: 'arrow_back' }}
             size={20}
